@@ -9,3 +9,7 @@ addons:
     repository: stevusprimus-hassio-addons/addon-questdb
     target: questdb
     image: ghcr.io/stevusprimus-hassio-addons/questdb/{arch}
+  voluspa:
+    repository: stevusprimus-hassio-addons/app-voluspa
+    target: voluspa
+    image: ghcr.io/stevusprimus-hassio-addons/voluspa/{arch}
