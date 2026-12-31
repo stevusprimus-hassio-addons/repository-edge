@@ -1,1 +1,1 @@
-- Support SHA-256 repository checkout and document Edge install and recovery
+- Give Voluspa a seeing-eye icon in the Home Assistant store and Ingress header
