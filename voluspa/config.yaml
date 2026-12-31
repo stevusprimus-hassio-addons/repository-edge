@@ -1,0 +1,45 @@
+name: Voluspa
+version: b25456a
+slug: voluspa
+description: Local face detection with SFace or optional AWS Rekognition
+url: https://github.com/stevusprimus-hassio-addons/app-voluspa
+arch:
+- aarch64
+- amd64
+homeassistant_api: true
+ingress: true
+ingress_port: 8787
+panel_icon: mdi:face-recognition
+panel_title: Voluspa
+options:
+  provider: local
+  aws_region: eu-central-1
+  aws_collection_id: ''
+  aws_access_key_id: ''
+  aws_secret_access_key: ''
+  aws_threshold: 99.0
+  aws_margin: 2.0
+  detection_threshold: 0.85
+  cameras: []
+  retention_days: 7
+  storage_mb: 512
+  threshold: 0.5
+  margin: 0.05
+schema:
+  provider: list(local|aws)
+  aws_region: str
+  aws_collection_id: str?
+  aws_access_key_id: password?
+  aws_secret_access_key: password?
+  aws_session_token: password?
+  aws_threshold: float(0,100)
+  aws_margin: float(0,100)
+  detection_threshold: float(0.5,1)
+  api_key: password
+  cameras:
+  - str
+  retention_days: int(1,365)
+  storage_mb: int(32,65536)
+  threshold: float(0,1)
+  margin: float(0,2)
+image: ghcr.io/stevusprimus-hassio-addons/voluspa/{arch}
