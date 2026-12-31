@@ -1,0 +1,41 @@
+configuration:
+  provider:
+    name: Recognition provider
+    description: Choose local for offline matching. Selecting aws and restarting uploads reference face crops to AWS Rekognition.
+  aws_region:
+    name: AWS region
+    description: Choose the region before creating the collection.
+  aws_collection_id:
+    name: AWS collection ID
+    description: Use a new ID such as voluspa-home or leave blank for an automatic ID. Keep the same ID after setup.
+  aws_access_key_id:
+    name: AWS access key ID
+    description: Required only for AWS. Leave blank for local recognition.
+  aws_secret_access_key:
+    name: AWS secret access key
+    description: Required only for AWS. Leave blank for local recognition.
+  aws_session_token:
+    name: AWS session token
+    description: Only for temporary AWS credentials.
+  aws_threshold:
+    name: AWS minimum similarity
+    description: Minimum percentage for an AWS match, from 0 to 100.
+  aws_margin:
+    name: AWS minimum lead
+    description: Required lead over the next person in percentage points.
+  detection_threshold:
+    name: Local detection threshold
+    description: Minimum face detection score before matching or uploading a crop.
+  api_key:
+    name: Voluspa API key
+    description: Local automation key with at least 24 printable ASCII characters. Separate from AWS credentials.
+  cameras:
+    name: Allowed cameras
+  retention_days:
+    name: Event retention (days)
+  storage_mb:
+    name: Event image budget (MiB)
+  threshold:
+    name: Local minimum similarity
+  margin:
+    name: Local minimum lead

@@ -1,0 +1,1 @@
+- Support SHA-256 repository checkout and document Edge install and recovery
