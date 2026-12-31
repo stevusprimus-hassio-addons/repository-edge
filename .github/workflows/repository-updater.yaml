@@ -5,9 +5,62 @@ name: Repository Updater
 on:
   repository_dispatch:
     types: ["update"]
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Registered app slug to refresh
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/repository-updater.yaml"
+      - ".github/updater/**"
+      - ".addons.yml"
+
+permissions:
+  contents: read
 
 jobs:
-  workflows:
-    uses: hassio-addons/workflows/.github/workflows/repository-updater.yaml@main
-    secrets:
-      UPDATER_TOKEN: ${{ secrets.UPDATER_TOKEN }}
+  update:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: edge-${{ inputs.app || github.event.client_payload.app || github.event.client_payload.addon || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install listing generator v3.0.0
+        run: >-
+          pip install
+          git+https://github.com/hassio-addons/repository-updater.git@c7cece7bb502aeae1f3fdcf2b02a5fa200add71d
+      - name: Check listing generation offline
+        run: python -B -m unittest discover -s .github/updater -v
+      - name: Render the selected listing
+        if: github.event_name != 'pull_request'
+        id: listing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ inputs.app || github.event.client_payload.app }}
+          ADDON: ${{ github.event.client_payload.addon }}
+        run: python -B .github/updater/render.py
+      - name: Open or refresh the app pull request
+        if: github.event_name != 'pull_request'
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77  # v8.1.5
+        with:
+          token: ${{ secrets.UPDATER_TOKEN }}
+          base: main
+          branch: automation/edge-${{ steps.listing.outputs.app }}
+          add-paths: ${{ steps.listing.outputs.app }}/
+          commit-message: Update ${{ steps.listing.outputs.app }} to ${{ steps.listing.outputs.version }}
+          title: Update ${{ steps.listing.outputs.app }} to ${{ steps.listing.outputs.version }}
+          body: |
+            Generated from ${{ steps.listing.outputs.source }}.
+            Review the listing and confirm the images are available before merging.
+            To refresh a stale branch, run Repository Updater on main with the same app slug.
