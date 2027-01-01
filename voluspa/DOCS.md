@@ -101,6 +101,10 @@ curl -fsS -H "$auth" --data-binary @local/probes/door.jpg "$base/v1/recognize?re
 curl -fsS -H "$auth" "$base/v1/events/REPLACE_WITH_EVENT_ID"
 ```
 
+## Home Assistant integration
+
+The [Voluspa custom integration](https://github.com/stevusprimus-hassio-addons/hacs-voluspa) connects with the app API key. Version 0.6.6 adds authenticated `GET /v1/capabilities` for connection checks and profile suggestions. It returns the app identifier, API version, provider, allowed cameras and usable profile IDs. It never triggers a capture.
+
 ## API behavior
 
 - GET /health checks worker liveness. GET /ready requires the models and reference gallery. All /v1 routes require the app bearer key.
