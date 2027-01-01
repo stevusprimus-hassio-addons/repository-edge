@@ -1,1 +1,1 @@
-- Add authenticated camera attachments and numbered Edge builds for Voluspa 0.6.4
+- Expose authenticated Voluspa capabilities for Home Assistant profile selection
