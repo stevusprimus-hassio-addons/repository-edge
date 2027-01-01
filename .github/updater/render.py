@@ -2,6 +2,7 @@
 import asyncio
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -39,7 +40,20 @@ def apply_files(root, slug, files):
             path.write_bytes(content)
 
 
-async def render(root, github, repository, app, addon):
+def published_version(latest, version, sha):
+    """Match the image verified by Voluspa CI to the exact source being rendered."""
+    base = str(latest.config["version"])
+    if not version and not sha and base in {"dev", "0.6.0"}:
+        return latest  # Existing SHA-tagged build during the rollout.
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", base) or not re.fullmatch(
+            re.escape(base) + r"-dev\.[1-9][0-9]*", version):
+        raise ValueError("Expected the published Voluspa Edge version for this manifest")
+    if sha != latest.version.commit.sha:
+        raise ValueError("Stale Voluspa build: source main has changed")
+    return replace(latest, version=replace(latest.version, version=version))
+
+
+async def render(root, github, repository, app, addon, build="", sha=""):
     apps = parse_app_list(".addons.yml", (root / ".addons.yml").read_bytes())
     entry = select(apps, app, addon)
     item = App(entry=entry, updating=True)
@@ -49,6 +63,8 @@ async def render(root, github, repository, app, addon):
     # commits directly to the default branch. The renderer needs local paths
     # to identify stale translations and files removed by the source app.
     await updater._load_latest(item, source, apps.channel)
+    if item.target == "voluspa":
+        item.latest = published_version(item.latest, build, sha)
     current = {p.relative_to(root).as_posix() for p in (root / item.target).rglob("*") if p.is_file()}
     context = SimpleNamespace(app_list=apps, blobs=current)
     files = await updater._app_files(item, item.latest, context)
@@ -61,7 +77,8 @@ async def render(root, github, repository, app, addon):
 async def main():
     async with GitHub(token=os.environ["GH_TOKEN"], request_timeout=30) as github:
         result = await render(Path.cwd(), github, os.environ["GITHUB_REPOSITORY"],
-                              os.environ.get("APP", ""), os.environ.get("ADDON", ""))
+                              os.environ.get("APP", ""), os.environ.get("ADDON", ""),
+                              os.environ.get("EDGE_VERSION", ""), os.environ.get("SOURCE_SHA", ""))
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         for key, value in result.items():
             print(f"{key}={value}", file=output)

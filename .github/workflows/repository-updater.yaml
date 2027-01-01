@@ -11,6 +11,12 @@ on:
         description: Registered app slug to refresh
         required: true
         type: string
+      version:
+        description: Published Voluspa version (for example 0.6.4-dev.42)
+        type: string
+      sha:
+        description: Full Voluspa source commit for this build
+        type: string
   pull_request:
     paths:
       - ".github/workflows/repository-updater.yaml"
@@ -62,6 +68,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP: ${{ inputs.app || github.event.client_payload.app }}
+          EDGE_VERSION: ${{ inputs.version || github.event.client_payload.version }}
+          SOURCE_SHA: ${{ inputs.sha || github.event.client_payload.sha }}
           ADDON: ${{ github.event.client_payload.addon }}
         run: python -B .github/updater/render.py
       - name: Get a short-lived Edge updater token
@@ -84,3 +92,4 @@ jobs:
             Generated from ${{ steps.listing.outputs.source }}.
             Review the listing and confirm the images are available before merging.
             To refresh a stale branch, run Repository Updater on main with the same app slug.
+            For numbered Voluspa builds supply the version and full source SHA as well.

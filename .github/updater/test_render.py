@@ -54,6 +54,26 @@ class EdgeTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(before, self.snapshot())
         self.github.commit_files.assert_not_called()
 
+    async def test_published_voluspa_build(self):
+        config = b"name: Voluspa\nslug: voluspa\ndescription: Test\nversion: 0.6.4\n"
+        self.github.file.side_effect = lambda repo, path, ref: config if path.endswith(".yaml") else None
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w:gz"):
+            pass
+        self.github.tarball.return_value = archive.getvalue()
+        args = (self.root, self.github, "org/edge", "voluspa", "")
+        sha = self.github.latest_commit.return_value.sha
+        for version, revision in [("", ""), ("0.6.4-dev.42", "wrong"), ("0.6.3-dev.42", sha),
+                                  ("0.6.4-dev.0", sha), ("0.6.4-dev.42\nextra=true", sha)]:
+            with self.assertRaises(ValueError):
+                await render(*args, version, revision)
+        self.assertFalse((self.root / "voluspa").exists())
+        result = await render(*args, "0.6.4-dev.42", sha)
+        self.assertEqual(result["version"], "0.6.4-dev.42")
+        self.assertTrue(result["source"].endswith(sha))
+        listing = yaml.safe_load((self.root / "voluspa/config.yaml").read_bytes())
+        self.assertEqual(listing["version"], result["version"])
+
     def snapshot(self):
         return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
 
