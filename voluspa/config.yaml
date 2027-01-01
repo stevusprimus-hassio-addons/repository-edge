@@ -1,5 +1,5 @@
 name: Voluspa
-version: a3094f8
+version: 0.6.4-dev.12
 slug: voluspa
 description: Local face detection with SFace or optional AWS Rekognition
 url: https://github.com/stevusprimus-hassio-addons/app-voluspa
@@ -11,7 +11,11 @@ ingress: true
 ingress_port: 8787
 panel_icon: mdi:face-recognition
 panel_title: Voluspa
+map:
+- type: media
+  read_only: false
 options:
+  notification_images: false
   provider: local
   aws_region: eu-central-1
   aws_collection_id: ''
@@ -26,6 +30,7 @@ options:
   threshold: 0.5
   margin: 0.05
 schema:
+  notification_images: bool
   provider: list(local|aws)
   aws_region: str
   aws_collection_id: str?
