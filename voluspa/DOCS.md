@@ -4,7 +4,7 @@ The API listens on port 8787 inside the Home Assistant network. No host port is 
 
 ## Install from Edge
 
-After publication, add `https://github.com/stevusprimus-hassio-addons/repository-edge` under **Settings → Apps → App store → ⋮ → Repositories**. Refresh the store, select **Voluspa**, and install it. Edge builds use the first seven characters of the source commit as the version. They support amd64 and aarch64.
+After publication, add `https://github.com/stevusprimus-hassio-addons/repository-edge` under **Settings → Apps → App store → ⋮ → Repositories**. Refresh the store, select **Voluspa**, and install it. Edge versions combine the source version and CI run number, for example `0.6.4-dev.42`. Older installations display a short commit ID until upgraded. They support amd64 and aarch64.
 
 Use a test installation. Configure the API key below before starting. Start in local mode, open the Web UI, enroll a person in **People**, then use **Analyze photos** with a different picture. Check **Events** and **Review** before enabling any automation. A local development installation and an Edge installation have separate data and hostnames. Give each AWS installation a dedicated collection.
 
@@ -171,6 +171,44 @@ Poll `GET /v1/events/{event_id}` for progress or listen for `voluspa_result`. A 
 | `failed` | All attempts failed or the session expired without a candidate. Check `error`. |
 
 Unknown pictures are ranked by the best face in each frame using crop size, sharpness and detection confidence. Ties keep the earlier picture. The selected frame's `selected_attempt` and `captured` identify its attempt number and timestamp. `elapsed_ms` covers the session and `failed_attempts` counts errors. Failed captures count toward the limit. The current candidate survives a restart. If a scheduled attempt is more than 30 seconds overdue, the session ends with `expired: true` without taking another picture. Ignore expired and stale results for time-sensitive actions.
+
+## Companion App notification pictures
+
+Enable `notification_images` in the app configuration and restart Voluspa. This option defaults to off. Home Assistant needs the local media source and the Companion App needs authenticated access to your server. See [notification attachments](https://companion.home-assistant.io/docs/notifications/notification-attachments/).
+
+For camera results with faces, Voluspa exports a JPEG of the selected frame without overlays, up to 1280 pixels on the longest side. Sessions use the recognized frame or the best unknown frame. Uploads, profile tests, expired sessions, failures and empty results produce no attachment.
+
+Adapt the camera, profile and mobile notification action below. The automation sends text alone if the image is unavailable or expired. Use the event ID to deduplicate retries.
+
+```yaml
+alias: Voluspa visitor
+triggers:
+  - trigger: event
+    event_type: voluspa_result
+    event_data:
+      source: camera.alp_600_profile_0
+      profile: alp600
+variables:
+  result: "{{ trigger.event.data }}"
+conditions:
+  - condition: template
+    value_template: >-
+      {{ result.status == 'completed' and not result.expired | default(false)
+         and result.faces | default([]) | count > 0 }}
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      message: "{{ result.faces[0].name or 'Unknown visitor' }}"
+      data: >-
+        {{ {'image': result.notification_image, 'tag': result.event_id}
+           if result.notification_image is defined
+           and result.notification_image_expires | default(0) | float(0) > as_timestamp(now())
+           else {'tag': result.event_id} }}
+```
+
+The app mounts shared media with write access. Enabling this option creates a separate copy in `/media/voluspa-<installation ID>/` outside the event storage budget. Other Home Assistant users and apps with media access may see it. The event carries only a relative media path and Unix expiry time for the attachment. The path can remain in older results after cleanup.
+
+Copies expire after one hour. Voluspa checks at startup and every five minutes while running. Disable the option and restart before uninstalling to clear copies. Backups and phones can retain their own copies.
 
 ## Reading a comparison
 

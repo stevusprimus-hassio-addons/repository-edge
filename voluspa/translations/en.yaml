@@ -39,3 +39,6 @@ configuration:
     name: Local minimum similarity
   margin:
     name: Local minimum lead
+  notification_images:
+    name: Notification pictures
+    description: Save a temporary JPEG for camera results with faces in Home Assistant media. Users and apps with media access can see these pictures.

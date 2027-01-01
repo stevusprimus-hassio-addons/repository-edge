@@ -1,1 +1,1 @@
-- Include per-face tags and optional greeting names in recognition results
+- Add authenticated camera attachments and numbered Edge builds for Voluspa 0.6.4
