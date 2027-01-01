@@ -18,7 +18,19 @@ To roll back, stop the app and restore its pre-upgrade backup on the test instan
 
 Set `api_key` to a random secret of at least 24 printable ASCII characters. Generate one with `openssl rand -hex 32`. Put only permitted camera entity IDs in `cameras`. Restart after changing options. Keep the Supervisor token private. The app uses it for the [Core proxy](https://contributors.home-assistant.io/apps/guides/communication/), which grants administrative access.
 
-Store the full value `Bearer YOUR_KEY` as `voluspa_authorization` in Home Assistant's secrets.yaml. Replace local-voluspa with the installed app ID with underscores converted to hyphens. Replace both entity IDs with your own. The following example belongs in configuration.yaml, merged with any existing sections.
+Open **Voluspa → Settings → Camera automations → Find cameras**. Discovery reads camera and trigger IDs and camera availability. It takes no snapshots and leaves the allowlist unchanged. Select an allowed camera. **Test snapshot…** opens a confirmation dialog. **Analyze** saves an event, uses the configured provider and can trigger existing automations.
+
+Choose a trigger for the generated YAML.
+
+- A binary sensor requests one snapshot when it switches from off to on.
+- A doorbell event entity requests a snapshot for each new timestamp. Use a dedicated entity if your device also reports motion.
+- An input button helper lets you test the automation with a manual press.
+
+Leave the cooldown at zero to queue triggers. A positive cooldown ignores additional triggers while the command runs and for the selected number of seconds afterward. Each camera, trigger and transition time gets a distinct request ID.
+
+Optionally generate a persistent notification for unknown faces, any face or recognition failures. Each rule covers all results from the selected camera, including tests. A failed delivery to Home Assistant cannot trigger a notification until delivery succeeds. Use one notification rule per camera. Copy the YAML into the corresponding existing sections, reuse the REST command for additional triggers on that camera, validate the configuration and restart Home Assistant.
+
+Store the full value `Bearer YOUR_KEY` as `voluspa_authorization` in Home Assistant's secrets.yaml. In the manual example below, replace local-voluspa with the installed app ID with underscores converted to hyphens. Replace both entity IDs with your own. The following example belongs in configuration.yaml, merged with any existing sections.
 
 ```yaml
 rest_command:
@@ -33,11 +45,12 @@ automation:
     triggers:
       - trigger: state
         entity_id: binary_sensor.doorbell
+        from: "off"
         to: "on"
     actions:
       - action: rest_command.voluspa_door
         data:
-          request_id: "{{ trigger.to_state.context.id }}"
+          request_id: "{{ ('camera.front_door:' ~ trigger.entity_id ~ ':' ~ trigger.to_state.last_changed.isoformat()) | sha256 }}"
   - alias: Report Voluspa results
     triggers:
       - trigger: event
@@ -53,15 +66,17 @@ automation:
             {{ trigger.event.data.faces | count }} faces detected.
 ```
 
-The example creates notifications outside Voluspa's retention policy. Home Assistant may also record event payloads including names.
+The example creates notifications outside Voluspa's retention policy. Home Assistant may also record event payloads including names, greeting names and tags.
 
 ## Open Web UI
 
 Open Voluspa from Settings → Apps and select **Open Web UI**. Enable **Show in sidebar** for quick access. The panel accepts requests from Supervisor via Ingress. Keep the automation key separate.
 
 - **People** supports multiple JPEG and PNG references per person. Select several files at once or add more in stages. Remove unwanted previews before saving. Use one clear face per picture. Successful uploads are kept if another file fails.
+- **Greeting name** optionally sets the name to speak, for example `Alex` for `Alex Example`. Leave it blank to use the full name. You can set it in People or when creating a person in Review. Adding another photo to an existing person preserves the greeting name and tags.
 - **Tags** suggests existing labels as you type. Select a suggestion or use the arrow keys and Enter. Enter or comma adds a new chip. Remove chips with × or use Backspace on an empty field. Up to 30 tags are supported per person.
-- **Analyze photos** submits one event per uploaded file. A configured camera can also supply one snapshot. **Events** supports name, tag, camera and date filtering. Open an event to see the original with optional boxes.
+- **Analyze photos** submits one event per uploaded file. A configured camera can also supply one snapshot. **Events** supports name, tag, camera, date, event ID and request ID filtering. Open an event to see the original with optional boxes.
+- **Retrying delivery** finds results that Home Assistant has yet to acknowledge. Expand the Home Assistant section in event details to check attempts or choose **Retry delivery now** during backoff. This sends the stored result again with the same event ID. It takes no new photo. Deduplicate automations by event ID in case the original acknowledgement was lost. Delivery confirms receipt only.
 - **Review** shows events with unassigned faces. Select a face and save it under a new or existing name. The crop must contain exactly one detectable face. References survive event expiry. Manual assignments are displayed separately from the original automation result.
 - **Settings** changes overlay colors and inclusive thresholds. Defaults are red through 20, orange between limits and green from 80. Gray means there is no reference score. Change retention and matching options in the app configuration.
 
@@ -94,6 +109,68 @@ curl -fsS -H "$auth" "$base/v1/events/REPLACE_WITH_EVENT_ID"
 - GET /v1/events/{event_id} returns queued, completed or failed. Boxes use oriented image pixels. A completed empty array means no faces. Unknown faces have a null name. Confidence is provisional, rounded nonnegative cosine similarity times 100, null without references. It is not a probability. The default minimum similarity is 0.5 and minimum lead over another person is 0.05.
 - With Core connected, completed and failed results are posted as voluspa_result. Delivery retries with backoff while retained. Deduplicate by event_id. Camera capture occurs when the worker processes the job.
 - SQLite stores original images and metadata unencrypted in /data/voluspa.db. Protect this directory and backups. Completed and failed events expire after retention_days (default 7) or sooner when storage_mb (default 512 MiB) requires oldest-first eviction. The budget counts event image bytes only. References, database overhead and backups are separate. Pending jobs survive restart. Cleanup runs on submission and every five minutes.
+
+### Person details in results
+
+Single captures and sessions include the accepted person's tags and greeting name on each face in the API result and the Home Assistant `voluspa_result` event. For example, these are the identity fields for two faces in one photo.
+
+```json
+[
+  {"name":"Alex Example","greeting_name":"Alex","tags":["Family","Greet","DoorOpen"]},
+  {"name":null,"greeting_name":null,"tags":[]}
+]
+```
+
+Only an accepted identity receives person details. A rejected candidate remains unknown even if it has the highest score. Use the tags and greeting from the same face when processing group photos. Tag spelling and case are preserved. `Greet` and `DoorOpen` are suggestions. Adding either tag does not play audio or operate a gate.
+
+Event details preserve the values at recognition time. Profile edits and manual review do not rewrite stored results or delivery retries. Older results may lack these fields. Treat missing tags as an empty list. Home Assistant and authorized API clients receive all tags on a match, so avoid sensitive notes in tags. Voluspa keeps this metadata out of Rekognition requests.
+
+## Recognition sessions
+
+Use a session for motion at a doorbell. The ring automation can continue independently. The single-photo endpoint and generated single-shot automations still work as before. Back up app data before upgrading. The first startup migrates SQLite to version 7. Restore the earlier backup if rolling back to an older database reader.
+
+### Saved profiles
+
+Open **Settings → Recognition profiles → New profile**. Choose an allowed camera and set the initial delay, interval and attempt limit. The editor previews the first and last planned capture times. Pick a stable profile ID such as `alp600`. Use 1–48 lowercase letters, digits, hyphens or underscores, starting with a letter.
+
+Saving a profile takes no picture and does not install an automation. Use **Test session… → Start test** to check the saved settings. **Last test** opens its event, including progress and the chosen picture. Test sessions use the configured provider, so AWS charges can apply. They are stored under the usual retention policy and never publish `voluspa_result`. A live motion request during a test starts or joins a separate live session.
+
+For live motion, send this JSON to `POST /v1/sessions` with the app bearer key. Generate a fresh request ID for each movement.
+
+```json
+{"profile":"alp600","request_id":"motion-001"}
+```
+
+The profile supplies the camera and timing options. Do not mix profile and explicit camera fields. Check the returned event's `profile` and `source` before acting. If multiple profiles use one camera, the first active live session determines the profile and timing for overlapping requests. Editing a profile affects future sessions. Removing it leaves existing sessions and events intact, and new calls to the removed ID return HTTP 404. Removing a camera from the app allowlist blocks new sessions referencing it.
+
+### Explicit camera settings
+
+Send a JSON body to `POST /v1/sessions` with the same bearer key as other API requests. Use an allowlisted camera and a unique request ID for each movement event. Keep that ID stable when retrying the same request.
+
+```json
+{
+  "camera": "camera.alp_600_profile_0",
+  "request_id": "motion-001",
+  "initial_delay": 2,
+  "interval": 2,
+  "max_attempts": 10
+}
+```
+
+The last three fields are optional. The example shows their defaults. Use whole seconds for the initial delay (0–60) and interval (1–60), and 1–60 attempts. Captures start around seconds 2, 4, …, 20 by default. Slow requests or a busy worker can delay them. Voluspa never runs concurrent attempts for one session. Each attempt can incur AWS charges if cloud recognition is enabled and faces are detected locally.
+
+HTTP 202 returns `session_id` (also the `event_id`), the original `request_id` and `merged`. Additional motion on the same camera joins the running session without extending it or changing its settings. Replaying any of those request IDs returns the same event while retained. A conflicting use on another camera or across session and single-shot APIs returns HTTP 409.
+
+Poll `GET /v1/events/{event_id}` for progress or listen for `voluspa_result`. A queued session exposes `attempts`, `max_attempts` and `next_capture` (Unix seconds). One final result is published per session. Deduplicate delivery retries by event ID. Filter for `session_id` and the expected source to distinguish sessions from manual tests.
+
+| Outcome | Meaning |
+| --- | --- |
+| `recognized` | At least one person matched. Capture stops immediately and the full frame with all faces is kept. |
+| `unknown` | No match. Voluspa keeps the best unknown frame and its original comparisons. |
+| `no_face` | At least one successful attempt, no faces. Only event metadata is kept. |
+| `failed` | All attempts failed or the session expired without a candidate. Check `error`. |
+
+Unknown pictures are ranked by the best face in each frame using crop size, sharpness and detection confidence. Ties keep the earlier picture. The selected frame's `selected_attempt` and `captured` identify its attempt number and timestamp. `elapsed_ms` covers the session and `failed_attempts` counts errors. Failed captures count toward the limit. The current candidate survives a restart. If a scheduled attempt is more than 30 seconds overdue, the session ends with `expired: true` without taking another picture. Ignore expired and stale results for time-sensitive actions.
 
 ## Reading a comparison
 

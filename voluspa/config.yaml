@@ -1,5 +1,5 @@
 name: Voluspa
-version: b6956d8
+version: a3094f8
 slug: voluspa
 description: Local face detection with SFace or optional AWS Rekognition
 url: https://github.com/stevusprimus-hassio-addons/app-voluspa

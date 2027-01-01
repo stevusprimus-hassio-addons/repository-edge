@@ -1,1 +1,1 @@
-- Give Voluspa a seeing-eye icon in the Home Assistant store and Ingress header
+- Include per-face tags and optional greeting names in recognition results
