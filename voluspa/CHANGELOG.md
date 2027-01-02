@@ -1,1 +1,1 @@
-- Expose authenticated Voluspa capabilities for Home Assistant profile selection
+- Assign self-authored pull requests for notifications
