@@ -84,6 +84,7 @@ jobs:
         with:
           token: ${{ steps.updater.outputs.token }}
           base: main
+          reviewers: stevusprimus
           branch: automation/edge-${{ steps.listing.outputs.app }}
           add-paths: ${{ steps.listing.outputs.app }}/
           commit-message: Update ${{ steps.listing.outputs.app }} to ${{ steps.listing.outputs.version }}
