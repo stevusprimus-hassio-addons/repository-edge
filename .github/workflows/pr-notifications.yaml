@@ -1,0 +1,30 @@
+---
+name: PR notifications
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    # CODEOWNERS requests reviews from stevusprimus for other authors.
+    # GitHub disallows self-review, so use a bot assignment for these PRs.
+    if: >-
+      github.event.pull_request.user.login == 'stevusprimus' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Assign the pull request to stevusprimus
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/assignees" \
+            -f 'assignees[]=stevusprimus' --jq '.assignees[].login' |
+            grep -Fx stevusprimus
