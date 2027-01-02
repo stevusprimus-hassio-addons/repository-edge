@@ -176,6 +176,23 @@ Poll `GET /v1/events/{event_id}` for progress or listen for `voluspa_result`. A 
 
 Unknown pictures are ranked by the best face in each frame using crop size, sharpness and detection confidence. Ties keep the earlier picture. The selected frame's `selected_attempt` and `captured` identify its attempt number and timestamp. `elapsed_ms` covers the session and `failed_attempts` counts errors. Failed captures count toward the limit. The current candidate survives a restart. If a scheduled attempt is more than 30 seconds overdue, the session ends with `expired: true` without taking another picture. Ignore expired and stale results for time-sensitive actions.
 
+## Shadow mode and recognition statistics
+
+On **Overview**, select a recognition profile to narrow the session statistics. Switch **Shadow mode** on to see the actions Voluspa would have proposed. Review the most recent session or expand the list of potential door openings. You can also open individual sessions in Events. The profile filter applies to the Overview statistics and review list. Shadow previews appear in all eligible session details.
+
+The preview runs in the browser using the original result, including names and tags at capture time. Later manual assignments and changed tags do not grant access retroactively. Edit **Greeting templates** with `{name}` for the greeting name (or full name if missing). The browser remembers the switch and templates when local storage is available. The switch defaults to off.
+
+- An accepted face with the exact tag `DoorOpen` proposes one opening per session. Check each potential opening against the picture for false matches.
+- `Greet` proposes one greeting per recognized person. The welcome template applies only when that same person also has `DoorOpen`.
+- A session with any face proposes one notification, including when everyone is unknown.
+- Failed, expired and no-face sessions propose no actions. Uploads, single snapshots and profile tests are outside this preview.
+
+Shadow mode never controls a door, plays audio, sends messages or publishes additional events. Normal capture, the existing `voluspa_result` event and independent automations continue working. Enabling this preview does not disable any existing automation.
+
+Statistics cover retained, finished live sessions. The unknown rate counts sessions with faces but no accepted identity, divided by all sessions with faces. It does not measure identification accuracy. Attempts to match averages the number of capture attempts in recognized sessions. Failed or expired sessions are counted separately.
+
+Starting with 0.6.7, `aws_searches` counts calls to SearchFacesByImage across all attempts, including failed calls and searches for other faces in the same frame. Older sessions without totals are marked as uncounted. SDK retries, collection management and indexing are excluded. Use AWS billing for actual charges.
+
 ## Companion App notification pictures
 
 Enable `notification_images` in the app configuration and restart Voluspa. This option defaults to off. Home Assistant needs the local media source and the Companion App needs authenticated access to your server. See [notification attachments](https://companion.home-assistant.io/docs/notifications/notification-attachments/).
